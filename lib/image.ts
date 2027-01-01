@@ -50,29 +50,52 @@ async function convertHeicIfNeeded(file: File): Promise<File> {
     const newName = file.name.replace(/\.(heic|heif)$/i, ".jpg");
     return new File([blob], newName, { type: "image/jpeg" });
   } catch {
-    // 3) Fallback to server conversion only if under Vercel's 4.5 MB request limit
+    // 3) Fallback to server conversion (via R2 presigned URL if over 4 MB)
+    let res: Response;
+
     if (file.size > MAX_SERVER_CONVERT_BYTES) {
-      throw new Error(
-        `"${file.name}" (${formatBytes(file.size)}) is too large for server conversion (4 MB max) and couldn't be decoded in the browser. Convert it to JPG/PNG or switch Camera → Formats → Most Compatible.`
-      );
-    }
+      const presignRes = await fetch("/api/r2-presign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: file.name,
+          contentType: file.type || "image/heif"
+        })
+      });
 
-    const formData = new FormData();
-    formData.append("file", file);
-    const res = await fetch("/api/convert-heic", {
-      method: "POST",
-      body: formData
-    });
+      if (!presignRes.ok) {
+        throw new Error(`Could not prepare upload for "${file.name}".`);
+      }
 
-    if (res.status === 413) {
-      throw new Error(
-        `"${file.name}" (${formatBytes(file.size)}) exceeded the server upload limit. Convert it to JPG/PNG and try again.`
-      );
+      const { uploadUrl, key } = await presignRes.json();
+
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type || "image/heif" },
+        body: file
+      });
+
+      if (!putRes.ok) {
+        throw new Error(`Failed to upload "${file.name}" for conversion.`);
+      }
+
+      res = await fetch("/api/convert-heic", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ r2Key: key })
+      });
+    } else {
+      const formData = new FormData();
+      formData.append("file", file);
+      res = await fetch("/api/convert-heic", {
+        method: "POST",
+        body: formData
+      });
     }
 
     if (!res.ok) {
       throw new Error(
-        `This photo ("${file.name}") uses a HEIC/HEIF format the browser couldn't decode. Export it as JPG/PNG or switch Camera → Formats → Most Compatible.`
+        `This photo ("${file.name}") uses a HEIC/HEIF format that couldn't be converted. Export it as JPG/PNG or switch Camera → Formats → Most Compatible.`
       );
     }
 
