@@ -829,17 +829,8 @@ function DashboardContent() {
 
   return (
     <div className="space-y-5">
-      {/* Compact Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <img
-            src="/logo.svg"
-            alt="MCMLP Logo"
-            className="h-10 w-10 shrink-0 rounded-xl shadow-sm"
-          />
-          <div>
-            {/* Compact Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+     {/* Compact Header */}
+     <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {activeTab === "closet" ? selectedClosetView : "Inventory & Analytics"}
@@ -847,11 +838,6 @@ function DashboardContent() {
           <p className="mt-0.5 text-xs text-slate-500">
             {items.length} total items · {bundleCount} flagged for local bundles
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-
-        </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
