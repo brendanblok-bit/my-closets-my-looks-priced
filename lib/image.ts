@@ -1,6 +1,7 @@
 const MAX_DIMENSION = 1200;
 const WEBP_QUALITY = 0.8;
 const MAX_RAW_BYTES = 15 * 1024 * 1024; // 15 MB raw ceiling
+const MAX_SERVER_CONVERT_BYTES = 4 * 1024 * 1024; // Stay under Vercel's 4.5 MB payload limit
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -19,10 +20,25 @@ function isHeicFile(file: File): boolean {
   );
 }
 
+async function canBrowserDecode(file: File): Promise<boolean> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    bitmap.close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function convertHeicIfNeeded(file: File): Promise<File> {
   if (!isHeicFile(file)) return file;
 
-  // 1) Try browser conversion first
+  // 1) If the browser can decode HEIC/HEIF natively, skip conversion completely
+  if (await canBrowserDecode(file)) {
+    return file;
+  }
+
+  // 2) Try browser conversion via heic2any
   try {
     const heic2any = (await import("heic2any")).default;
     const converted = await heic2any({
@@ -34,7 +50,13 @@ async function convertHeicIfNeeded(file: File): Promise<File> {
     const newName = file.name.replace(/\.(heic|heif)$/i, ".jpg");
     return new File([blob], newName, { type: "image/jpeg" });
   } catch {
-    // 2) Fallback to server conversion if browser libheif can't decode this HEIC variant
+    // 3) Fallback to server conversion only if under Vercel's 4.5 MB request limit
+    if (file.size > MAX_SERVER_CONVERT_BYTES) {
+      throw new Error(
+        `"${file.name}" (${formatBytes(file.size)}) is too large for server conversion (4 MB max) and couldn't be decoded in the browser. Convert it to JPG/PNG or switch Camera → Formats → Most Compatible.`
+      );
+    }
+
     const formData = new FormData();
     formData.append("file", file);
     const res = await fetch("/api/convert-heic", {
@@ -42,9 +64,15 @@ async function convertHeicIfNeeded(file: File): Promise<File> {
       body: formData
     });
 
+    if (res.status === 413) {
+      throw new Error(
+        `"${file.name}" (${formatBytes(file.size)}) exceeded the server upload limit. Convert it to JPG/PNG and try again.`
+      );
+    }
+
     if (!res.ok) {
       throw new Error(
-        `This iPhone HEIC photo ("${file.name}") uses a format the browser couldn't decode. Export it as JPG/PNG or switch iPhone Camera → Formats → Most Compatible.`
+        `This photo ("${file.name}") uses a HEIC/HEIF format the browser couldn't decode. Export it as JPG/PNG or switch Camera → Formats → Most Compatible.`
       );
     }
 
@@ -63,7 +91,7 @@ export async function compressImageToWebP(file: File): Promise<File> {
 
   const usableFile = await convertHeicIfNeeded(file);
 
-  if (!usableFile.type.startsWith("image/")) {
+  if (!usableFile.type.startsWith("image/") && !isHeicFile(usableFile)) {
     throw new Error(`"${file.name}" is not a supported image file.`);
   }
 
