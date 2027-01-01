@@ -838,15 +838,20 @@ function DashboardContent() {
             className="h-10 w-10 shrink-0 rounded-xl shadow-sm"
           />
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-              My Closets | My Looks | Priced
-            </h1>
-            <p className="mt-0.5 text-xs text-slate-500">
-              <span className="font-semibold text-slate-700">MCMLP</span> ·{" "}
-              {activeTab === "closet" ? selectedClosetView : "Inventory & Analytics"} ·{" "}
-              {items.length} total items · {bundleCount} flagged for local bundles
-            </p>
-          </div>
+            {/* Compact Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            {activeTab === "closet" ? selectedClosetView : "Inventory & Analytics"}
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {items.length} total items · {bundleCount} flagged for local bundles
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+
+        </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
