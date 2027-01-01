@@ -1,0 +1,16 @@
+{
+    "name": "My Closets | My Looks | Priced",
+    "short_name": "MCMLP",
+    "description": "Digitize your wardrobe, generate virtual try-ons, and track resale values.",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#111827",
+    "theme_color": "#111827",
+    "icons": [
+      {
+        "src": "/logo.svg",
+        "sizes": "any",
+        "type": "image/svg+xml"
+      }
+    ]
+  }
